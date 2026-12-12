@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Oda">
+<meta name="theme-color" content="#0f1115">
+<title>Oda Kontrol</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --kart: #1a1d24;
+    --cizgi: #2a2e37;
+    --yazi: #f2f3f5;
+    --soluk: #8b909a;
+    --ac: #f5b83d;
+    --kapat: #3a3f4b;
+    --yesil: #34c759;
+    --kirmizi: #ff453a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--yazi);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 28px;
+  }
+  h1 { font-size: 28px; margin: 0; font-weight: 700; }
+  .durum {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--soluk);
+  }
+  .nokta {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--kirmizi);
+    transition: background .3s;
+  }
+  .durum.bagli .nokta { background: var(--yesil); box-shadow: 0 0 8px var(--yesil); }
+  .kart {
+    background: var(--kart);
+    border: 1px solid var(--cizgi);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .kart h2 {
+    margin: 0 0 16px;
+    font-size: 17px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .butonlar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button {
+    border: none;
+    border-radius: 14px;
+    padding: 22px 0;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .08s, opacity .2s;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: .35; }
+  .btn-ac { background: var(--ac); color: #1a1200; }
+  .btn-kapat { background: var(--kapat); color: var(--yazi); }
+  .hepsi { margin-top: 8px; }
+  .bildirim {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+    transform: translateX(-50%) translateY(120px);
+    background: #2c313c;
+    color: var(--yazi);
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 15px;
+    transition: transform .25s;
+    white-space: nowrap;
+  }
+  .bildirim.goster { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Oda</h1>
+  <div class="durum" id="durum"><span class="nokta"></span><span id="durumYazi">Bağlanıyor…</span></div>
+</header>
+
+<div class="kart">
+  <h2>💡 Sol Işık</h2>
+  <div class="butonlar">
+    <button class="btn-ac" data-komut="sol ac">Aç</button>
+    <button class="btn-kapat" data-komut="sol kapat">Kapat</button>
+  </div>
+</div>
+
+<div class="kart">
+  <h2>💡 Sağ Işık</h2>
+  <div class="butonlar">
+    <button class="btn-ac" data-komut="sag ac">Aç</button>
+    <button class="btn-kapat" data-komut="sag kapat">Kapat</button>
+  </div>
+</div>
+
+<div class="bildirim" id="bildirim"></div>
+
+<script>
+  // --- Ayarlar (ESP32 kodundakilerle aynı olmalı) ---
+  const SUNUCU = "wss://broker.hivemq.com:8884/mqtt";
+  const KONU = "mertcan-oda-7x3k/komut";
+
+  const butonlar = document.querySelectorAll("button[data-komut]");
+  const durum = document.getElementById("durum");
+  const durumYazi = document.getElementById("durumYazi");
+  const bildirim = document.getElementById("bildirim");
+  let bildirimZamanlayici;
+
+  function bildir(metin) {
+    bildirim.textContent = metin;
+    bildirim.classList.add("goster");
+    clearTimeout(bildirimZamanlayici);
+    bildirimZamanlayici = setTimeout(() => bildirim.classList.remove("goster"), 1500);
+  }
+
+  function durumGuncelle(bagli, yazi) {
+    durum.classList.toggle("bagli", bagli);
+    durumYazi.textContent = yazi;
+    butonlar.forEach(b => b.disabled = !bagli);
+  }
+
+  durumGuncelle(false, "Bağlanıyor…");
+
+  const istemci = mqtt.connect(SUNUCU, {
+    clientId: "telefon-" + Math.random().toString(16).slice(2, 10),
+    reconnectPeriod: 2000,
+  });
+
+  istemci.on("connect",   () => durumGuncelle(true,  "Bağlı"));
+  istemci.on("reconnect", () => durumGuncelle(false, "Yeniden bağlanıyor…"));
+  istemci.on("offline",   () => durumGuncelle(false, "Bağlı değil"));
+  istemci.on("error",     () => durumGuncelle(false, "Hata"));
+
+  butonlar.forEach(buton => {
+    buton.addEventListener("click", () => {
+      const komut = buton.dataset.komut;
+      istemci.publish(KONU, komut);
+      if (navigator.vibrate) navigator.vibrate(30);
+      bildir("Gönderildi: " + komut);
+    });
+  });
+
+  // Uygulama arka plandan dönünce bağlantıyı tazele (iOS bağlantıyı uyutabiliyor)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !istemci.connected) istemci.reconnect();
+  });
+</script>
+</body>
+</html>
