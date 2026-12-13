@@ -30,73 +30,53 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     min-height: 100vh;
     padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);
-    user-select: none;
     -webkit-user-select: none;
+    user-select: none;
   }
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 28px;
-  }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
   h1 { font-size: 28px; margin: 0; font-weight: 700; }
-  .durum {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    color: var(--soluk);
-  }
-  .nokta {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--kirmizi);
-    transition: background .3s;
-  }
+  .durum { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--soluk); }
+  .nokta { width: 10px; height: 10px; border-radius: 50%; background: var(--kirmizi); transition: background .3s; }
   .durum.bagli .nokta { background: var(--yesil); box-shadow: 0 0 8px var(--yesil); }
-  .kart {
-    background: var(--kart);
-    border: 1px solid var(--cizgi);
-    border-radius: 20px;
-    padding: 20px;
-    margin-bottom: 16px;
-  }
-  .kart h2 {
-    margin: 0 0 16px;
-    font-size: 17px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+  .kart { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 20px; padding: 20px; margin-bottom: 16px; }
+  .kart h2 { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
   .butonlar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   button {
-    border: none;
-    border-radius: 14px;
-    padding: 22px 0;
-    font-size: 18px;
-    font-weight: 600;
-    cursor: pointer;
+    border: none; border-radius: 14px; padding: 22px 0;
+    font-size: 18px; font-weight: 600; cursor: pointer;
     transition: transform .08s, opacity .2s;
   }
   button:active { transform: scale(0.96); }
   button:disabled { opacity: .35; }
   .btn-ac { background: var(--ac); color: #1a1200; }
   .btn-kapat { background: var(--kapat); color: var(--yazi); }
-  .hepsi { margin-top: 8px; }
+  .cikis {
+    display: block; margin: 24px auto 0; background: none; color: var(--soluk);
+    font-size: 14px; font-weight: 500; padding: 8px 16px;
+  }
   .bildirim {
-    position: fixed;
-    left: 50%;
-    bottom: calc(env(safe-area-inset-bottom) + 24px);
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px);
     transform: translateX(-50%) translateY(120px);
-    background: #2c313c;
-    color: var(--yazi);
-    padding: 12px 20px;
-    border-radius: 12px;
-    font-size: 15px;
-    transition: transform .25s;
-    white-space: nowrap;
+    background: #2c313c; color: var(--yazi); padding: 12px 20px; border-radius: 12px;
+    font-size: 15px; transition: transform .25s; white-space: nowrap;
   }
   .bildirim.goster { transform: translateX(-50%) translateY(0); }
+
+  /* Giriş ekranı */
+  #giris {
+    position: fixed; inset: 0; background: var(--bg); display: none;
+    flex-direction: column; justify-content: center; padding: 32px 24px;
+    -webkit-user-select: text; user-select: text;
+  }
+  #giris.goster { display: flex; }
+  #giris h2 { font-size: 26px; margin: 0 0 8px; }
+  #giris p { color: var(--soluk); margin: 0 0 24px; font-size: 15px; }
+  #giris input {
+    width: 100%; padding: 16px; margin-bottom: 12px; border-radius: 12px;
+    border: 1px solid var(--cizgi); background: var(--kart); color: var(--yazi); font-size: 17px;
+  }
+  #giris button { width: 100%; background: var(--ac); color: #1a1200; margin-top: 8px; }
+  #girisHata { color: var(--kirmizi); font-size: 14px; min-height: 20px; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -122,24 +102,39 @@
   </div>
 </div>
 
+<button class="cikis" id="cikis">Çıkış yap</button>
+
 <div class="bildirim" id="bildirim"></div>
 
+<div id="giris">
+  <h2>Giriş</h2>
+  <p>MQTT kullanıcı adı ve şifren. Sadece bu cihazda saklanır.</p>
+  <input id="kullanici" placeholder="Kullanıcı adı" autocapitalize="off" autocorrect="off" autocomplete="username">
+  <input id="sifre" type="password" placeholder="Şifre" autocomplete="current-password">
+  <button id="girisButon">Bağlan</button>
+  <div id="girisHata"></div>
+</div>
+
 <script>
-  // --- Ayarlar (ESP32 kodundakilerle aynı olmalı) ---
-  const SUNUCU = "wss://broker.hivemq.com:8884/mqtt";
-  const KONU = "mertcan-oda-7x3k/komut";
+  // --- Ayarlar (şifre burada YOK, telefonda saklanıyor) ---
+  const SUNUCU = "wss://i207d7a1.aka.eu-central-1.emqxsl.com:8084/mqtt";
+  const KONU = "oda/komut";
+  const ANAHTAR = "oda-giris";
 
   const butonlar = document.querySelectorAll("button[data-komut]");
   const durum = document.getElementById("durum");
   const durumYazi = document.getElementById("durumYazi");
   const bildirim = document.getElementById("bildirim");
-  let bildirimZamanlayici;
+  const giris = document.getElementById("giris");
+  const girisHata = document.getElementById("girisHata");
+  let istemci = null;
+  let zamanlayici;
 
   function bildir(metin) {
     bildirim.textContent = metin;
     bildirim.classList.add("goster");
-    clearTimeout(bildirimZamanlayici);
-    bildirimZamanlayici = setTimeout(() => bildirim.classList.remove("goster"), 1500);
+    clearTimeout(zamanlayici);
+    zamanlayici = setTimeout(() => bildirim.classList.remove("goster"), 1500);
   }
 
   function durumGuncelle(bagli, yazi) {
@@ -148,17 +143,67 @@
     butonlar.forEach(b => b.disabled = !bagli);
   }
 
-  durumGuncelle(false, "Bağlanıyor…");
+  function bilgiOku() {
+    try { return JSON.parse(localStorage.getItem(ANAHTAR)); } catch (e) { return null; }
+  }
+  function bilgiKaydet(b) {
+    try { localStorage.setItem(ANAHTAR, JSON.stringify(b)); } catch (e) {}
+  }
+  function bilgiSil() {
+    try { localStorage.removeItem(ANAHTAR); } catch (e) {}
+  }
 
-  const istemci = mqtt.connect(SUNUCU, {
-    clientId: "telefon-" + Math.random().toString(16).slice(2, 10),
-    reconnectPeriod: 2000,
+  function girisGoster(hata) {
+    girisHata.textContent = hata || "";
+    giris.classList.add("goster");
+  }
+
+  function baglan(bilgi) {
+    if (istemci) { istemci.end(true); istemci = null; }
+    durumGuncelle(false, "Bağlanıyor…");
+
+    istemci = mqtt.connect(SUNUCU, {
+      clientId: "telefon-" + Math.random().toString(16).slice(2, 10),
+      username: bilgi.kullanici,
+      password: bilgi.sifre,
+      reconnectPeriod: 2000,
+    });
+
+    istemci.on("connect", () => {
+      bilgiKaydet(bilgi);
+      giris.classList.remove("goster");
+      durumGuncelle(true, "Bağlı");
+    });
+    istemci.on("reconnect", () => durumGuncelle(false, "Yeniden bağlanıyor…"));
+    istemci.on("offline", () => durumGuncelle(false, "Bağlı değil"));
+    istemci.on("error", (hata) => {
+      // Kullanıcı adı / şifre yanlışsa tekrar sor
+      if (hata && (hata.code === 4 || hata.code === 5 || hata.code === 134 || hata.code === 135)) {
+        istemci.end(true);
+        istemci = null;
+        bilgiSil();
+        durumGuncelle(false, "Giriş gerekli");
+        girisGoster("Kullanıcı adı veya şifre yanlış.");
+      } else {
+        durumGuncelle(false, "Hata");
+      }
+    });
+  }
+
+  document.getElementById("girisButon").addEventListener("click", () => {
+    const kullanici = document.getElementById("kullanici").value.trim();
+    const sifre = document.getElementById("sifre").value;
+    if (!kullanici || !sifre) { girisHata.textContent = "İkisini de doldur."; return; }
+    girisHata.textContent = "Bağlanıyor…";
+    baglan({ kullanici, sifre });
   });
 
-  istemci.on("connect",   () => durumGuncelle(true,  "Bağlı"));
-  istemci.on("reconnect", () => durumGuncelle(false, "Yeniden bağlanıyor…"));
-  istemci.on("offline",   () => durumGuncelle(false, "Bağlı değil"));
-  istemci.on("error",     () => durumGuncelle(false, "Hata"));
+  document.getElementById("cikis").addEventListener("click", () => {
+    if (istemci) { istemci.end(true); istemci = null; }
+    bilgiSil();
+    durumGuncelle(false, "Giriş gerekli");
+    girisGoster();
+  });
 
   butonlar.forEach(buton => {
     buton.addEventListener("click", () => {
@@ -169,10 +214,15 @@
     });
   });
 
-  // Uygulama arka plandan dönünce bağlantıyı tazele (iOS bağlantıyı uyutabiliyor)
+  // Uygulama arka plandan dönünce bağlantıyı tazele
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !istemci.connected) istemci.reconnect();
+    if (document.visibilityState === "visible" && istemci && !istemci.connected) istemci.reconnect();
   });
+
+  // Başlangıç: kayıtlı bilgi varsa bağlan, yoksa giriş ekranı
+  const kayitli = bilgiOku();
+  if (kayitli) baglan(kayitli);
+  else { durumGuncelle(false, "Giriş gerekli"); girisGoster(); }
 </script>
 </body>
 </html>
